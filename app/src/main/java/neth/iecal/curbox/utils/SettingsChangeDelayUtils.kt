@@ -62,12 +62,20 @@ object SettingsChangeDelayUtils {
                 GatedSettingsField.MINDFUL_MESSAGES -> R.string.change_delay_field_mindful_messages
                 GatedSettingsField.SIP_STRETCH -> R.string.change_delay_field_sip_stretch
                 GatedSettingsField.SCHEDULED_NOTIFICATIONS -> R.string.scheduled_notifications
+                GatedSettingsField.GHOST_APPS -> R.string.ghost_apps_title
                 GatedSettingsField.UI_HIDER -> R.string.change_delay_field_ui_hider
                 GatedSettingsField.APP_USAGE_TRACKING -> R.string.app_usage_tracking
                 GatedSettingsField.WEBSITE_USAGE_TRACKING -> R.string.website_usage_tracking
+                GatedSettingsField.LAUNCHER_SUSPENSION -> R.string.launcher_suspension_title
                 GatedSettingsField.CHANGE_DELAY, null -> R.string.change_delay_field_change_delay
             }
         )
+    }
+
+    /** A wait in whole minutes, rounded up so that a fresh 10 minute wait reads as 10m. */
+    fun formatWait(remainingMs: Long): String {
+        val minutes = (remainingMs.coerceAtLeast(0L) + 59_999L) / 60_000L
+        return TimeTools.formatTimeForWidget(minutes * 60_000L)
     }
 
     fun formatRemaining(context: Context, remainingMs: Long): String {

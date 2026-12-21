@@ -15,6 +15,7 @@ import com.journeyapps.barcodescanner.BarcodeEncoder
 import com.journeyapps.barcodescanner.ScanOptions
 import neth.iecal.curbox.R
 import neth.iecal.curbox.databinding.FragmentWarningConfigBinding
+import neth.iecal.curbox.ui.PermissionDisclosure
 import neth.iecal.curbox.ui.activity.PortraitCaptureActivity
 import java.util.UUID
 
@@ -67,7 +68,7 @@ internal class WarningConfigQrController(
         keyListRenderer.render(
             binding.qrListContainer,
             currentKeys,
-            "QR/Barcode",
+            R.string.warning_saved_code_label,
             ::refreshKeyList
         )
     }
@@ -114,7 +115,7 @@ internal class WarningConfigQrController(
         options.setBeepEnabled(false)
         options.setBarcodeImageEnabled(true)
         options.setCaptureActivity(PortraitCaptureActivity::class.java)
-        barcodeLauncher.launch(options)
+        PermissionDisclosure.CAMERA_SCAN.showIfNeeded(fragment.requireContext()) { barcodeLauncher.launch(options) }
     }
 
     private fun saveImageToGallery(bitmap: Bitmap) {

@@ -18,6 +18,8 @@ import neth.iecal.curbox.data.models.ManualFocusGroup
 import neth.iecal.curbox.data.models.PomodoroPhase
 import neth.iecal.curbox.data.models.PomodoroState
 import neth.iecal.curbox.data.models.Settings
+import neth.iecal.curbox.data.models.hasWebsites
+import neth.iecal.curbox.data.models.websiteCount
 import neth.iecal.curbox.hardcoded.allScripts
 import neth.iecal.curbox.trackers.ReelsCountTracker
 import neth.iecal.curbox.utils.DataStoreManager
@@ -278,10 +280,7 @@ object CurboxApiCommands {
         require(settings.blockedAppGroups.any { it.id == groupId }) {
             "Unknown app blocker group: $groupId"
         }
-        val updated = settings.blockedAppGroups.map {
-            if (it.id == groupId) it.copy(isActive = enable) else it
-        }
-        dataStore.updateAppGroups(updated)
+        dataStore.setAppGroupActive(groupId, enable)
         broadcast(context, AppBlocker.INTENT_ACTION_REFRESH_APP_BLOCKER)
     }
 
@@ -290,22 +289,18 @@ object CurboxApiCommands {
         broadcast(context, KeywordBlocker.INTENT_ACTION_REFRESH_CONFIG)
     }
 
+    // Website groups are app groups that list websites, so this toggles the whole group.
     private suspend fun setKeywordGroup(context: Context, dataStore: DataStoreManager, groupId: String, enable: Boolean) {
         val settings = dataStore.settings.first()
-        require(settings.keywordBlockerConfig.keywordGroups.any { it.id == groupId }) {
+        require(settings.blockedAppGroups.any { it.id == groupId && it.hasWebsites }) {
             "Unknown keyword group: $groupId"
         }
-        dataStore.updateKeywordBlockerConfig { config ->
-            config.copy(keywordGroups = config.keywordGroups.map {
-                if (it.id == groupId) it.copy(isActive = enable) else it
-            })
-        }
-        broadcast(context, KeywordBlocker.INTENT_ACTION_REFRESH_CONFIG)
+        dataStore.setAppGroupActive(groupId, enable)
+        broadcast(context, AppBlocker.INTENT_ACTION_REFRESH_APP_BLOCKER)
     }
 
     private suspend fun setReelBlocker(context: Context, dataStore: DataStoreManager, enable: Boolean) {
-        val settings = dataStore.settings.first()
-        dataStore.updateReelBlockerConfig(settings.reelBlockerConfig.copy(isActive = enable))
+        dataStore.setReelBlockerActive(enable)
         broadcast(context, ReelBlocker.INTENT_ACTION_REFRESH_REEL_BLOCKER)
     }
 
@@ -319,10 +314,7 @@ object CurboxApiCommands {
         require(settings.grayscaleGroups.any { it.groupId == groupId }) {
             "Unknown grayscale group: $groupId"
         }
-        val updated = settings.grayscaleGroups.map {
-            if (it.groupId == groupId) it.copy(isActive = enable) else it
-        }
-        dataStore.updateGrayscaleGroups(updated)
+        dataStore.setGrayscaleGroupActive(groupId, enable)
         broadcast(context, GrayScaleFilter.INTENT_ACTION_REFRESH_GRAYSCALE)
     }
 
@@ -422,12 +414,12 @@ object CurboxApiCommands {
                 )
             }
 
-            ApiList.KEYWORD_GROUPS -> settings.keywordBlockerConfig.keywordGroups.map { g ->
+            ApiList.KEYWORD_GROUPS -> settings.blockedAppGroups.filter { it.hasWebsites }.map { g ->
                 linkedMapOf(
                     "id" to g.id,
                     "name" to g.name,
                     "isActive" to g.isActive,
-                    "keywords" to g.selectedKeywords.size
+                    "keywords" to g.websiteCount
                 )
             }
 
@@ -436,7 +428,8 @@ object CurboxApiCommands {
                     "id" to g.groupId,
                     "name" to g.groupName,
                     "isActive" to g.isActive,
-                    "apps" to g.packages.size
+                    "apps" to g.packages.size,
+                    "excludeSelectedApps" to g.excludeSelectedApps
                 )
             }
 

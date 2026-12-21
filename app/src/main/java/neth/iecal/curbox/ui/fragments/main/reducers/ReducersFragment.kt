@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.core.view.isVisible
+import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
 import neth.iecal.curbox.BuildConfig
 import neth.iecal.curbox.R
@@ -17,10 +18,14 @@ import neth.iecal.curbox.ui.activity.FragmentActivity
 import neth.iecal.curbox.utils.ViewUtils
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 import neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.grayscale.GrayscaleFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.appBlocker.AppBlockerGroupsFragment
 
 class ReducersFragment : Fragment() {
+    private var bottomNav: View? = null
+    private var bottomNavListener: View.OnLayoutChangeListener? = null
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -28,12 +33,20 @@ class ReducersFragment : Fragment() {
         val view = inflater.inflate(R.layout.fragment_reducers, container, false)
         val appBlockerCard = view.findViewById<MaterialCardView>(R.id.card_app_blocker)
         val reelBlockerCard = view.findViewById<MaterialCardView>(R.id.card_reels_blocker)
-        val keywordBlockerCard = view.findViewById<MaterialCardView>(R.id.card_keyword_blocker)
         val autoDndCard = view.findViewById<MaterialCardView>(R.id.card_autodnd)
         
         view.findViewById<MaterialButton>(R.id.btn_help).setOnClickListener {
             ViewUtils.showHelpPopup(it, getString(R.string.help_reducers), "https://curbox.app/docs/reducers/overview/")
         }
+
+        val unlockButton = view.findViewById<ExtendedFloatingActionButton>(R.id.fab_unlock)
+        unlockButton.setOnClickListener { UnlockSheet.show(childFragmentManager) }
+        view.findViewById<NestedScrollView>(R.id.reducers_scroll).setOnScrollChangeListener(
+            NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
+                if (scrollY > oldScrollY) unlockButton.shrink() else if (scrollY < oldScrollY) unlockButton.extend()
+            }
+        )
+        keepAboveBottomNav(unlockButton)
 
         appBlockerCard.setOnClickListener {
             val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
@@ -45,13 +58,6 @@ class ReducersFragment : Fragment() {
         reelBlockerCard.setOnClickListener {
             val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
                 putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.blockertools.reelBlocker.ReelBlockerFragment.FRAGMENT_ID)
-            }
-            startActivity(intent)
-        }
-
-        keywordBlockerCard.setOnClickListener {
-            val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
-                putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.blockertools.keywordBlocker.KeywordBlockerFragment.FRAGMENT_ID)
             }
             startActivity(intent)
         }
@@ -95,6 +101,14 @@ class ReducersFragment : Fragment() {
             startActivity(intent)
         }
 
+        val nudgesCard = view.findViewById<MaterialCardView>(R.id.card_nudges)
+        nudgesCard.setOnClickListener {
+            val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
+                putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.nudges.NudgesFragment.FRAGMENT_ID)
+            }
+            startActivity(intent)
+        }
+
         val scheduledNotificationsCard = view.findViewById<MaterialCardView>(R.id.card_scheduled_notifications)
         scheduledNotificationsCard.setOnClickListener {
             val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
@@ -128,6 +142,14 @@ class ReducersFragment : Fragment() {
             startActivity(intent)
         }
 
+        val blockLogCard = view.findViewById<MaterialCardView>(R.id.card_block_log)
+        blockLogCard.setOnClickListener {
+            val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
+                putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.analytics.BlockLogFragment.FRAGMENT_ID)
+            }
+            startActivity(intent)
+        }
+
         val advancedAnalyticsCard = view.findViewById<MaterialCardView>(R.id.card_advanced_analytics)
         advancedAnalyticsCard.setOnClickListener {
             val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
@@ -144,19 +166,10 @@ class ReducersFragment : Fragment() {
             startActivity(intent)
         }
 
-        val antiUninstallCard = view.findViewById<MaterialCardView>(R.id.card_anti_uninstall)
-        antiUninstallCard.isVisible = BuildConfig.SUPPORTS_ANTI_UNINSTALL
-        antiUninstallCard.setOnClickListener {
+        val tamperProtectionCard = view.findViewById<MaterialCardView>(R.id.card_tamper_protection)
+        tamperProtectionCard.setOnClickListener {
             val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
-                putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.advanced.AntiUninstallFragment.FRAGMENT_ID)
-            }
-            startActivity(intent)
-        }
-
-        val settingsChangeDelayCard = view.findViewById<MaterialCardView>(R.id.card_settings_change_delay)
-        settingsChangeDelayCard.setOnClickListener {
-            val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
-                putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.advanced.SettingsChangeDelayFragment.FRAGMENT_ID)
+                putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.advanced.TamperProtectionFragment.FRAGMENT_ID)
             }
             startActivity(intent)
         }
@@ -167,6 +180,16 @@ class ReducersFragment : Fragment() {
                 putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.advanced.ServiceProtectionFragment.FRAGMENT_ID)
             }
             startActivity(intent)
+        }
+
+        val selfAwarenessHeader = view.findViewById<View>(R.id.self_awareness_header)
+        val selfAwarenessContent = view.findViewById<View>(R.id.self_awareness_content)
+        val selfAwarenessArrow = view.findViewById<ImageView>(R.id.self_awareness_arrow)
+        selfAwarenessHeader.setOnClickListener {
+            val isVisible = selfAwarenessContent.isVisible
+            TransitionManager.beginDelayedTransition(view.findViewById(R.id.reducers_root), AutoTransition())
+            selfAwarenessContent.isVisible = !isVisible
+            selfAwarenessArrow.animate().rotation(if (isVisible) 0f else 90f).start()
         }
 
         val reducerLogsHeader = view.findViewById<View>(R.id.reducer_logs_header)
@@ -190,5 +213,33 @@ class ReducersFragment : Fragment() {
         }
 
         return view
+    }
+
+    override fun onDestroyView() {
+        bottomNavListener?.let { bottomNav?.removeOnLayoutChangeListener(it) }
+        bottomNavListener = null
+        bottomNav = null
+        super.onDestroyView()
+    }
+
+    /**
+     * This screen draws behind the bottom navigation, which grows once it pads itself for the
+     * gesture bar. Changing layout from inside its layout pass must wait a frame.
+     */
+    private fun keepAboveBottomNav(button: View) {
+        val nav = activity?.findViewById<View>(R.id.bottom_nav) ?: return
+        val baseMargin = (button.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        val listener = View.OnLayoutChangeListener { navView, _, _, _, _, _, _, _, _ ->
+            val params = button.layoutParams as ViewGroup.MarginLayoutParams
+            val margin = baseMargin + if (navView.isShown) navView.height else 0
+            if (params.bottomMargin != margin) {
+                params.bottomMargin = margin
+                button.post { button.layoutParams = params }
+            }
+        }
+        bottomNav = nav
+        bottomNavListener = listener
+        nav.addOnLayoutChangeListener(listener)
+        if (nav.isLaidOut) listener.onLayoutChange(nav, 0, 0, 0, 0, 0, 0, 0, 0)
     }
 }

@@ -17,13 +17,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import neth.iecal.curbox.CrashLogger
 import kotlinx.coroutines.flow.collectLatest
+import neth.iecal.curbox.Constants
 import neth.iecal.curbox.R
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppGroupConfig
 import neth.iecal.curbox.databinding.FragmentCreateAppGroupBinding
 import neth.iecal.curbox.ui.activity.SelectAppsActivity
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.DisableWarningGate
 import neth.iecal.curbox.utils.scheduleConflictsWith
+import neth.iecal.curbox.ui.openScreenOver
 import java.util.UUID
 
 class CreateAppGroupFragment : Fragment() {
@@ -39,6 +42,7 @@ class CreateAppGroupFragment : Fragment() {
     private var isPrefilled = false
     private var autoAddNewApps = false
     private val viewModel: AppBlockerSettingViewModel by activityViewModels()
+    private val disableWarningGate = DisableWarningGate(this)
 
     private val selectAppsLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -88,14 +92,23 @@ class CreateAppGroupFragment : Fragment() {
                         selectedApps = ArrayList(group.selectedPackages)
                         autoAddNewApps = group.autoAddNewApps
                         updateSelectAppsButton()
+                        viewModel.selectedKeywords = group.selectedKeywords.toCollection(LinkedHashSet())
+                        viewModel.websiteLists = group.websiteLists.toMutableList()
+                        updateWebsitesButton()
 
                         binding.btnDeleteGroup.visibility = View.VISIBLE
                         binding.btnDeleteGroup.setOnClickListener {
-                            isDeleting = true
-                            viewLifecycleOwner.lifecycleScope.launch {
-                                viewModel.deleteGroup(group.id)
-                                Toast.makeText(requireContext(), getString(R.string.group_deleted), Toast.LENGTH_SHORT).show()
-                                requireActivity().finish()
+                            val stored = viewModel.groups.value.find { it.id == group.id }
+                            if (stored?.isActive == true) {
+                                disableWarningGate.launch(
+                                    Constants.WARNING_SCREEN_MODE_APP_BLOCKER,
+                                    stored.id,
+                                    stored.warningScreenConfig
+                                ) {
+                                    deleteGroup(group.id)
+                                }
+                            } else {
+                                deleteGroup(group.id)
                             }
                         }
 
@@ -110,6 +123,8 @@ class CreateAppGroupFragment : Fragment() {
         }
 
         binding.btnSelectApps.setOnClickListener { openAppSelector() }
+        binding.btnSelectWebsites.setOnClickListener { openWebsitesEditor() }
+        updateWebsitesButton()
 
         binding.btnConfigureSchedule.setOnClickListener { openScheduleEditor() }
         binding.btnConfigureUsage.setOnClickListener { openUsageEditor() }
@@ -120,11 +135,7 @@ class CreateAppGroupFragment : Fragment() {
                 isNew = groupId == null,
                 supportsOnEachOpen = true
             )
-            parentFragmentManager.beginTransaction()
-                .hide(this)
-                .add(R.id.fragment_holder, configFragment)
-                .addToBackStack(null)
-                .commit()
+            parentFragmentManager.openScreenOver(this, configFragment)
         }
 
         parentFragmentManager.setFragmentResultListener("result_warning_config", viewLifecycleOwner) { _, bundle ->
@@ -147,8 +158,10 @@ class CreateAppGroupFragment : Fragment() {
             return
         }
 
-        if (selectedApps.isEmpty() && !autoAddNewApps) {
-            Toast.makeText(requireContext(), getString(R.string.please_select_at_least_one_app), Toast.LENGTH_SHORT).show()
+        if (selectedApps.isEmpty() && !autoAddNewApps && viewModel.selectedKeywords.isEmpty() &&
+            viewModel.websiteLists.isEmpty()
+        ) {
+            Toast.makeText(requireContext(), getString(R.string.please_select_at_least_one_app_or_website), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -167,6 +180,8 @@ class CreateAppGroupFragment : Fragment() {
             id = newGroupId,
             name = name,
             selectedPackages = selectedApps.toList(),
+            selectedKeywords = viewModel.selectedKeywords.toList(),
+            websiteLists = viewModel.websiteLists.toList(),
             config = AppGroupConfig(
                 schedule = viewModel.currentTimeConfig,
                 usage = viewModel.currentUsageConfig
@@ -213,7 +228,10 @@ class CreateAppGroupFragment : Fragment() {
                     arguments?.putString("group_id", newGroupId)
                 }
 
-                Toast.makeText(requireContext(), getString(R.string.group_saved_successfully), Toast.LENGTH_SHORT).show()
+                // A change that has to wait is announced by the settings change delay.
+                if (!viewModel.hasWaitingChange(newGroupId)) {
+                    Toast.makeText(requireContext(), getString(R.string.group_saved_successfully), Toast.LENGTH_SHORT).show()
+                }
                 requireActivity().finish()
             } catch (e: CancellationException) {
                 throw e
@@ -242,6 +260,24 @@ class CreateAppGroupFragment : Fragment() {
         )
     }
 
+    private fun openWebsitesEditor() {
+        parentFragmentManager.openScreenOver(this, GroupWebsitesFragment())
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && _binding != null) updateWebsitesButton()
+    }
+
+    private fun updateWebsitesButton() {
+        val count = viewModel.selectedKeywords.size + viewModel.websiteLists.sumOf { it.count }
+        binding.btnSelectWebsites.text = if (count == 0) {
+            getString(R.string.add_websites_and_keywords)
+        } else {
+            getString(R.string.websites_and_keywords_count, count)
+        }
+    }
+
     private fun openScheduleEditor() {
         TimeBasedSettingsFragment().show(
             parentFragmentManager,
@@ -259,5 +295,16 @@ class CreateAppGroupFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private fun deleteGroup(groupId: String) {
+        isDeleting = true
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.deleteGroup(groupId)
+            if (!viewModel.hasWaitingChange(groupId)) {
+                Toast.makeText(requireContext(), getString(R.string.group_deleted), Toast.LENGTH_SHORT).show()
+            }
+            requireActivity().finish()
+        }
     }
 }
