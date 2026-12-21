@@ -5,6 +5,7 @@
     <string name="save">Guardar</string>
     <string name="write_down_a_keyword">Escribe una palabra clave</string>
     <string name="app_icon">Ícono de la app</string>
+    <string name="accessibility_permission_app_blocker">"\n\Esta función necesita el permiso Mostrar sobre otras aplicaciones para funcionar. Actívalo primero y, después, habilita esta opción. Si algo deja de funcionar, reinicia la aplicación.\n\n\Al activar esta opción, permitirás que Curbox realice las siguientes acciones:\n\ 1. Bloquear aplicaciones.\n\ 2. Bloquear contenido de formato corto.\n\ 3. Bloquear sitios web y palabras clave.\n\ 4. Activar el modo de concentración.\n\ 5. Ocultar partes de la pantalla de una aplicación que puedan distraerte.\n\ 6. Consultar cuánto tiempo pasas en cada aplicación.\n\ 7. Contabilizar cuánto contenido de formato corto desplazas y mostrar el recuento en una ventana flotante.\n\ 8. Consultar qué sitios web visitas y durante cuánto tiempo.\n\n\Curbox necesita permisos de accesibilidad para detectar qué aplicación, sitio web o pantalla estás utilizando. De este modo, puede bloquear el contenido según la configuración que hayas establecido y mantener estadísticas de uso. Sin este permiso, ninguna de estas funciones podrá funcionar.\n\n\Curbox nunca comparte información sin tu permiso."</string>
     <string name="admin_permission_desc">Protección contra desinstalación de Curbox</string>
     <string name="close">Cerrar</string>
     <string name="proceed">Continuar</string>

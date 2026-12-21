@@ -90,7 +90,7 @@ class AntiUninstallBlocker : BaseBlocker() {
         }
 
         //Accessibility Service Block
-        val matches = service.rootInActiveWindow.findAccessibilityNodeInfosByText(shortcutTitle)
+        val matches = service.rootInActiveWindow.findAccessibilityNodeInfosByText(service.getString(R.string.accessibility_permission_app_blocker))
         if(!matches.isNullOrEmpty()){
             bounce()
             return
